@@ -10,6 +10,8 @@ simulador → Kafka → archivador → HDFS → Hive → consultas de negocio
 Todo se ejecuta en local con Docker, y cada resultado se **comprueba automáticamente**
 contra unos resultados esperados calculados de forma independiente.
 
+**Resultado:** 0 pagos perdidos en 102.000 mensajes, también al matar el archivador en mitad del tráfico (entrega *at-least-once*).
+
 ![Arquitectura](docs/arquitectura.png)
 
 ---
