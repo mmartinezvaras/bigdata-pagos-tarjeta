@@ -263,10 +263,19 @@ with respuestas:
 
         comp = estado_comparacion()
         publicados = es.miles(n_lineas(PUBLICADO))
+        m = {str(k): bonito(v) for k, v in zip(control["metrica"], control["valor"])}
+        # Mensajes publicados que Hive no pudo contar porque aún no estaban en HDFS.
+        archivados = int(m.get("filas_raw") or 0) - int(m.get("relecturas_consumidor") or 0)
+        sin_archivar = n_lineas(PUBLICADO) - archivados
         if comp == "bien":
             html(es.veredicto("Hive da exactamente lo esperado",
                               f"P1, P2, P3 y la cuarentena coinciden, celda a celda, con el oráculo en "
                               f"Python sobre los {publicados} mensajes publicados desde el panel."))
+        elif comp == "mal" and sin_archivar > 0:
+            html(es.veredicto("Faltaban mensajes por archivar",
+                              f"Hive respondió con {es.miles(archivados)} de los {publicados} mensajes publicados. "
+                              f"Los otros {es.miles(sin_archivar)} no habían llegado a HDFS. Arranca el archivador, "
+                              "espera a que el LAG sea 0 y pulsa otra vez «Limpiar y responder»."))
         elif comp == "mal":
             html(es.veredicto("Hive no coincide con lo esperado",
                               "Abre el detalle de la comparación para ver qué filas faltan o sobran."))
@@ -278,7 +287,6 @@ with respuestas:
             with st.expander("Detalle de la comparación"):
                 st.code(ruta.read_text(encoding="utf-8"), language=None)
 
-        m = {str(k): bonito(v) for k, v in zip(control["metrica"], control["valor"])}
         cuar = {k.removeprefix("cuarentena_"): v for k, v in m.items() if k.startswith("cuarentena_")}
         html(es.cifras([
             es.dato("Filas en raw", es.miles(m.get("filas_raw")), "mensajes archivados"),
