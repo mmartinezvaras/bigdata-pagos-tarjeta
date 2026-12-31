@@ -357,8 +357,9 @@ with respuestas:
             html(es.vacio("Ningún pago en cuarentena."))
         detalle = leer_tsv("cuarentena")
         if detalle is not None and not detalle.empty:
-            with st.expander("Primeros pagos en cuarentena (con su origen en Kafka)"):
-                st.dataframe(detalle, hide_index=True, use_container_width=True)
+            with st.expander("Primeros pagos en cuarentena", expanded=True):
+                html('<p class="nota" style="margin:0 0 .75rem">Pulsa el identificador de un pago para ver por qué '
+                     'se ha rechazado.</p>' + es.tabla_cuarentena(detalle.to_dict("records")))
 
     respuestas_hive()
 

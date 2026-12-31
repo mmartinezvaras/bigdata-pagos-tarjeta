@@ -106,6 +106,30 @@ font-weight:500;transition:transform 140ms var(--ease-out),background-color 150m
 .pasos{list-style:none;margin:0;padding:0;}
 .stApp .pasos li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:.25rem 2rem;margin:0;padding:1.125rem 0;border-top:1px solid var(--linea);font-size:17px;line-height:1.5;color:var(--suave);}
 .pasos b{font-family:var(--ancha);font-stretch:114%;font-weight:650;font-size:21px;letter-spacing:-0.02em;line-height:1.25;color:var(--tinta);}
+.desliza{max-height:30rem;overflow:auto;}
+.stApp .cuarentena{width:100%;border-collapse:collapse;margin:0;}
+.stApp .cuarentena th{position:sticky;top:0;background:var(--fondo);border:0;box-shadow:inset 0 -1px 0 var(--control);text-align:left;font-size:14px;font-weight:500;color:var(--suave);padding:.625rem 1.25rem .625rem 0;}
+.stApp .cuarentena td{border:0;border-bottom:1px solid var(--linea);padding:0 1.25rem 0 0;font-size:15px;color:var(--suave);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.stApp .abrir{min-height:44px;padding:0;background:none;border:0;color:var(--tinta);font-family:var(--mono);font-size:14px;letter-spacing:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--control);text-underline-offset:4px;}
+.stApp .abrir:focus-visible,.stApp .cerrar:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:6px;}
+.ventana{position:fixed;inset:0;margin:auto;width:min(34rem,calc(100vw - 2rem));height:fit-content;max-height:calc(100vh - 2rem);overflow:auto;box-sizing:border-box;
+padding:1.75rem;border:1px solid var(--linea);border-radius:20px;background:var(--papel);color:var(--tinta);opacity:0;transform:translateY(8px);
+transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out),overlay 180ms allow-discrete,display 180ms allow-discrete;}
+.ventana:popover-open{opacity:1;transform:none;}
+@starting-style{.ventana:popover-open{opacity:0;transform:translateY(8px);}}
+.ventana::backdrop{background:rgba(0,0,0,.65);}
+.ventana .que{font-family:var(--mono);font-size:14px;color:var(--suave);}
+.ventana .tit{font-family:var(--ancha);font-stretch:118%;font-weight:700;font-size:1.75rem;letter-spacing:-0.03em;line-height:1.08;margin:.625rem 0 .875rem;text-wrap:balance;}
+.stApp .ventana p{font-size:16px;line-height:1.5;color:var(--suave);margin:0 0 1rem;}
+.ventana p b{color:var(--tinta);}
+.stApp .ventana table{width:100%;border-collapse:collapse;margin:0 0 1.125rem;}
+.stApp .ventana td{border:0;border-top:1px solid var(--linea);padding:.5625rem .75rem .5625rem 0;font-size:15px;color:var(--suave);font-variant-numeric:tabular-nums;}
+.stApp .ventana td:last-child{text-align:right;padding-right:0;}
+.stApp .ventana tr.mal td{color:var(--tinta);font-weight:600;border-top-color:var(--tinta);}
+.stApp .cerrar{min-height:44px;padding:0 1.25rem;border:0;border-radius:999px;background:var(--tinta);color:var(--fondo);font-size:16px;font-weight:500;cursor:pointer;transition:transform 140ms var(--ease-out);}
+.stApp .cerrar:active{transform:scale(.97);}
+@media (hover:hover) and (pointer:fine){.stApp .abrir:hover{text-decoration-color:var(--tinta);}}
+@media (prefers-reduced-motion:reduce){.ventana,.ventana:popover-open{transform:none;}.stApp .cerrar:active{transform:none;}}
 @media (max-width:1100px){.cifras,.cifras.cinco{grid-template-columns:repeat(2,minmax(0,1fr));}.dato{min-height:0;}}
 @media (max-width:700px){.stApp .pasos li{grid-template-columns:minmax(0,1fr);}.stApp .etapas td:last-child{display:none;}}
 </style>"""
@@ -206,6 +230,80 @@ def tabla_ficheros(filas: list[dict]) -> str:
         f'<tr><td class="mono">{e(f["fichero"])}</td><td>{e(f["carpeta"])}</td>'
         f'<td>{miles(f["bytes"])} B</td><td>{e(f["hora"])}</td></tr>' for f in filas)
     return f'<table class="ficheros"><tbody>{cuerpo}</tbody></table>'
+
+
+# Qué exige cada regla del contrato (docs/contrato_datos.md) y qué pasa si se incumple.
+REGLAS = {
+    "R1_CAMPOS": ("Falta un dato obligatorio", "Todos los campos obligatorios tienen que venir rellenos.",
+                  "Sin ese dato no se sabe a quién o a qué corresponde el pago."),
+    "R2_IMPORTE": ("El importe no es válido", "El importe tiene que ser mayor que 0 y no pasar de 10.000 €.",
+                   "Si entrara, falsearía el gasto total y el ticket medio."),
+    "R3_COMERCIO": ("El comercio no existe", "El comercio tiene que estar en el catálogo de 40 comercios.",
+                    "No se puede comprobar dónde se hizo el pago."),
+    "R4_FECHA": ("La fecha no es posible", "Un pago no puede ser posterior al momento en que se archivó.",
+                 "Suele ser un terminal con el reloj mal puesto. Contaría en un día que no es."),
+    "R5_DOMINIOS": ("Un campo tiene un valor no permitido",
+                    "Canal, estado, categoría y país solo admiten los valores del contrato.",
+                    "No encaja en ningún grupo, así que las cuentas por canal o categoría no cuadrarían."),
+}
+CAMPOS_PAGO = [("card_id", "Tarjeta"), ("merchant_id", "Comercio"), ("amount_eur", "Importe"),
+               ("channel", "Canal"), ("event_ts", "Fecha (UTC)")]
+
+
+def falta(valor) -> bool:
+    return str(valor).strip() in ("", "NULL", "nan", "None")
+
+
+def importe(valor) -> str:
+    """El importe en euros; si no es un número, tal como llegó."""
+    texto = euros(valor)
+    return str(valor) if texto == "—" else texto
+
+
+def campos_culpables(f: dict) -> set[str]:
+    """Qué campos de los que se ven incumplen la regla. Vacío si el culpable no está en la tabla."""
+    regla = f["regla"]
+    if regla == "R1_CAMPOS":
+        return {c for c, _ in CAMPOS_PAGO if falta(f[c])}
+    if regla == "R5_DOMINIOS":
+        return {"channel"} if f["channel"] not in ("FISICO", "ONLINE") else set()
+    return {{"R2_IMPORTE": "amount_eur", "R3_COMERCIO": "merchant_id", "R4_FECHA": "event_ts"}.get(regla, "")} - {""}
+
+
+def ventana_cuarentena(n: int, f: dict) -> str:
+    """La ventana de un pago. Es un popover del navegador: se cierra con Esc, fuera o con el botón."""
+    titulo, exige, efecto = REGLAS.get(f["regla"], ("Incumple una regla", "Mira el contrato de datos.", ""))
+    culpables = campos_culpables(f)
+    filas = ""
+    for campo, nombre in CAMPOS_PAGO:
+        valor = "vacío" if falta(f[campo]) else importe(f[campo]) if campo == "amount_eur" else f[campo]
+        mal = campo in culpables
+        filas += (f'<tr{" class=mal" if mal else ""}><td>{nombre}</td><td>{e(valor)}</td>'
+                  f'<td>{"no cumple" if mal else ""}</td></tr>')
+    aviso = "" if culpables else ('<p>El campo que falla no está en esta tabla: puede ser el cliente, la '
+                                  'categoría, el país o el estado.</p>')
+    return (f'<div class="ventana" id="cuar-{n}" popover="auto" role="dialog" aria-label="Motivo de la cuarentena">'
+            f'<div class="que">Pago {"sin identificador" if falta(f["tx_id"]) else e(f["tx_id"])}</div><div class="tit">{e(titulo)}</div>'
+            f'<p><b>Regla {e(f["regla"].split("_")[0])}.</b> {e(exige)} {e(efecto)}</p>'
+            f'<table><tbody>{filas}</tbody></table>{aviso}'
+            f'<p>Origen en Kafka: partición {e(f["kafka_partition"])}, offset {miles(f["kafka_offset"])}. '
+            f'El pago sigue guardado en raw, pero no cuenta en las tres respuestas.</p>'
+            f'<button class="cerrar" popovertarget="cuar-{n}" popovertargetaction="hide">Cerrar</button></div>')
+
+
+def tabla_cuarentena(filas: list[dict]) -> str:
+    """Cada ID abre su ventana. HTML puro, sin volver a preguntar a Streamlit ni a Hive."""
+    cuerpo = ventanas = ""
+    for n, f in enumerate(filas):
+        dato_ = lambda c: "vacío" if falta(f[c]) else e(f[c])
+        cuerpo += (f'<tr><td><button class="abrir" popovertarget="cuar-{n}">{dato_("tx_id")}</button></td>'
+                   f'<td>{e(f["regla"])}</td><td>{dato_("card_id")}</td><td>{dato_("merchant_id")}</td>'
+                   f'<td>{dato_("amount_eur")}</td><td>{dato_("channel")}</td>'
+                   f'<td>P{e(f["kafka_partition"])}, offset {miles(f["kafka_offset"])}</td></tr>')
+        ventanas += ventana_cuarentena(n, f)
+    cab = "".join(f"<th>{t}</th>" for t in ("Pago", "Regla", "Tarjeta", "Comercio", "Importe (€)", "Canal", "Kafka"))
+    return (f'<div class="desliza"><table class="cuarentena"><thead><tr>{cab}</tr></thead>'
+            f'<tbody>{cuerpo}</tbody></table></div>{ventanas}')
 
 
 def vacio(texto: str) -> str:
