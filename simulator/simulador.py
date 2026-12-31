@@ -177,10 +177,11 @@ def a_json(evento: dict) -> str:
 # Generación
 # ----------------------------------------------------------------------------------------
 def generar(seed: int, n_events: int, n_cards: int, start: date, days: int,
-            anomaly_rate: float, dup_rate: float, n_suspicious: int, horario: str = "simple"):
+            anomaly_rate: float, dup_rate: float, n_suspicious: int, horario: str = "simple",
+            n_closed: int = 0):
     """Devuelve (lista de líneas JSON en orden de envío, manifiesto)."""
-    if n_suspicious * 2 > n_events:
-        raise ValueError("Hacen falta al menos 2 eventos por tarjeta sospechosa")
+    if n_suspicious * 2 + n_closed > n_events:
+        raise ValueError("Hacen falta más pagos: 2 por tarjeta sospechosa y 1 por pago fuera de horario")
     if n_suspicious > n_cards:
         raise ValueError("No puede haber más tarjetas sospechosas que tarjetas")
 
@@ -223,6 +224,20 @@ def generar(seed: int, n_events: int, n_cards: int, start: date, days: int,
             eventos.append(e)
         sospechosas.append({"card_id": t["card_id"], "fecha_local": dia.isoformat(),
                             "paises": sorted([t["pais"], extranjero])})
+
+    # 1b) Solo en el modo realista: pagos en persona con el comercio cerrado (de 2:00 a 7:00).
+    #     Son datos válidos pero sospechosos: los tiene que encontrar la alerta p4.
+    fuera_de_horario = []
+    if realista:
+        cierran = [c for c in COMERCIOS if c[2] != "TRANSPORTE"]
+        for _ in range(n_closed):
+            t, dia = rng.choice(tarjetas), rng.choice(dias)
+            ts = datetime(dia.year, dia.month, dia.day, rng.randint(2, 6), rng.randrange(60),
+                          rng.randrange(60), tzinfo=MADRID).astimezone(timezone.utc)
+            e = pago(rng, usados, t, rng.choice(cierran), ts, t["pais"], "FISICO")
+            e["_protegido"] = True
+            eventos.append(e)
+            fuera_de_horario.append(e["tx_id"])
 
     # 2) Pagos normales: cada tarjeta paga siempre en su país de residencia.
     acum = list(itertools.accumulate(t["actividad"] for t in tarjetas))
@@ -290,7 +305,8 @@ def generar(seed: int, n_events: int, n_cards: int, start: date, days: int,
         "tarjetas_sospechosas": sorted(sospechosas, key=lambda s: s["card_id"]),
     }
     if realista:                       # en el modo simple el manifiesto queda como siempre
-        manifiesto["parametros"]["horario"] = horario
+        manifiesto["parametros"].update(horario=horario, n_closed=n_closed)
+        manifiesto["fuera_de_horario_tx_id"] = sorted(fuera_de_horario)
     return lineas, manifiesto
 
 
@@ -312,7 +328,11 @@ def main(argv=None) -> None:
     p.add_argument("--n-suspicious", type=int, default=None,
                    help="nº de tarjetas sospechosas (por defecto, 1 de cada 50 tarjetas)")
     p.add_argument("--horario", choices=["simple", "realista"], default="simple",
-                   help="realista = los pagos físicos solo ocurren con el comercio abierto")
+                   help="realista = los pagos físicos ocurren con el comercio abierto, salvo unos pocos "
+                        "sospechosos metidos a propósito")
+    p.add_argument("--n-closed", type=int, default=None,
+                   help="pagos en persona con el comercio cerrado, solo con --horario realista "
+                        "(por defecto, 1 de cada 300 pagos)")
     p.add_argument("--out", default="-", help="fichero de salida .jsonl ('-' = pantalla)")
     p.add_argument("--manifest", default=None, help="fichero JSON con lo inyectado (opcional)")
     a = p.parse_args(argv)
@@ -320,7 +340,8 @@ def main(argv=None) -> None:
     n_cards = a.n_cards or max(4, a.n_events // 25)
     n_susp = a.n_suspicious if a.n_suspicious is not None else max(1, n_cards // 50)
     lineas, manifiesto = generar(a.seed, a.n_events, n_cards, a.start, a.days,
-                                 a.anomaly_rate, a.dup_rate, n_susp, a.horario)
+                                 a.anomaly_rate, a.dup_rate, n_susp, a.horario,
+                                 max(1, a.n_events // 300) if a.n_closed is None else a.n_closed)
 
     salida = sys.stdout if a.out == "-" else open(a.out, "w", encoding="utf-8")
     try:

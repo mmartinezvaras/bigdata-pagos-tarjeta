@@ -276,6 +276,12 @@ class Gestor:
         for q in CONSULTAS:
             self._paso(f"Hive: consulta {q}…")
             (HIVE_OUT / f"{q}.tsv").write_text(beeline(f"consultas/{q}.sql") + "\n", encoding="utf-8")
+        self._paso("Hive: alerta de pagos fuera de horario…")
+        extra = HIVE_OUT / "p4_fuera_de_horario.tsv"
+        try:                                            # es un extra: si falla, P1-P3 siguen valiendo
+            extra.write_text(beeline("consultas/p4_fuera_de_horario.sql") + "\n", encoding="utf-8")
+        except RuntimeError:
+            extra.unlink(missing_ok=True)
         if not PUBLICADO.exists() or PUBLICADO.stat().st_size == 0:
             (HIVE_OUT.parent / "comparacion.txt").write_text(
                 "Sin comparación: el panel no sabe qué se publicó (publica desde el panel "

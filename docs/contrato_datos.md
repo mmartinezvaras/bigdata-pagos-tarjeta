@@ -96,7 +96,7 @@ se pueden calcular de antemano. Por defecto simula del 26/10/2026 al 01/11/2026.
 
 **Horario.** Por defecto (`--horario simple`) la hora no depende del comercio: hay pocos pagos de
 madrugada, pero alguno puede ser físico en una tienda que estaría cerrada. Con `--horario realista`
-los pagos físicos solo ocurren con el comercio abierto (hora de Madrid), y online se puede pagar a
+los pagos físicos ocurren con el comercio abierto (hora de Madrid), y online se puede pagar a
 cualquier hora:
 
 | Categoría | Se puede pagar en persona |
@@ -107,5 +107,9 @@ cualquier hora:
 | `VIAJES` | de 8:00 a 23:00 |
 | `ALIMENTACION`, `SALUD` | de 9:00 a 22:00 |
 | `ELECTRONICA`, `MODA` | de 10:00 a 22:00 |
+
+En ese modo se meten a propósito unos pocos **pagos en persona con el comercio cerrado** (1 de cada
+300, entre las 2:00 y las 7:00). Son datos válidos pero sospechosos: el manifiesto los apunta y la
+alerta `hive/consultas/p4_fuera_de_horario.sql` tiene que encontrar exactamente esos.
 
 La muestra de referencia y las pruebas guardadas en `evidencias/` usan el horario simple.

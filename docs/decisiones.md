@@ -326,16 +326,18 @@ Problemas reales que aparecieron al ejecutar la Fase 5 y cómo se resolvieron:
 - **Cómo lo cuento:** *"El panel enseña el sistema; no lo sustituye. Las cifras que ves son
   las que responde Hive."*
 
-## D27 · Horario realista como opción, no por defecto
+## D27 · Pagos fuera de horario: alerta, no cuarentena
 
-- **Qué:** `--horario realista` hace que un pago físico solo ocurra con el comercio abierto. Una
-  gasolinera o un bar pueden cobrar a la 1:00; una tienda de ropa, no.
+- **Qué:** con `--horario realista`, un pago físico ocurre con el comercio abierto, salvo unos pocos
+  metidos a propósito. La consulta extra `p4_fuera_de_horario.sql` los encuentra.
+- **Por qué alerta y no cuarentena:** el dato está bien formado y el pago existió. Es sospechoso, no
+  incorrecto. En cuarentena desaparecería del gasto, y si no fuera fraude la cifra sería falsa.
 - **Por qué una opción:** cambiar el generador por defecto cambiaría todos los datos con la misma
   semilla, y dejarían de valer la muestra calculada a mano y las evidencias guardadas.
-- **No es una regla de validez:** un pago a una hora rara es sospechoso, no incorrecto. Si fuera a
-  cuarentena, se perderían pagos reales.
-- **Cómo lo cuento:** *"La hora depende del comercio y del canal, como en la realidad, y sigue
-  siendo reproducible."*
+- **Límite:** el horario es por categoría, no por comercio. Una farmacia de guardia daría una falsa
+  alarma.
+- **Cómo lo cuento:** *"La cuarentena es para datos que no valen; la alerta, para datos que valen
+  pero huelen mal."*
 
 ---
 

@@ -191,8 +191,9 @@ No uses `docker compose down -v`: borra los volúmenes (HDFS, Kafka y el catálo
 
 Simulador: `./pagos py simulator/simulador.py --help` (`--seed`, `--n-events`, `--n-cards`,
 `--start`, `--days`, `--anomaly-rate`, `--dup-rate`, `--n-suspicious`, `--horario`, `--out`,
-`--manifest`). Con `--horario realista`, los pagos físicos solo ocurren con el comercio abierto; es lo
-que usa el panel en «Generar más pagos».
+`--manifest`). Con `--horario realista`, los pagos físicos ocurren con el comercio abierto, salvo
+unos pocos (`--n-closed`) metidos a propósito; es lo que usa el panel en «Generar más pagos».
+Los encuentra una alerta extra: `./pagos hivef consultas/p4_fuera_de_horario.sql`.
 
 Interfaces web: NameNode en http://localhost:9870 · HiveServer2 en http://localhost:10002.
 Hive también se puede consultar desde DBeaver (Apache Hive, controlador Hive 4+,

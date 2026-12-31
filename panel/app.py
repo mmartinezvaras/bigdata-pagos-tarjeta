@@ -352,6 +352,20 @@ with respuestas:
             with st.expander("Consulta"):
                 st.code(sql("p3_tarjetas_sospechosas"), language="sql")
 
+        html(es.seccion("¿Qué pagos se hicieron con el comercio cerrado?"))
+        p4 = leer_tsv("p4_fuera_de_horario")
+        if p4 is None:
+            html(es.vacio("Pulsa «Limpiar y responder» para calcular esta alerta."))
+        elif p4.empty:
+            html(es.vacio("Ningún pago en persona fuera de horario. En la muestra no hay: prueba con «Generar más pagos»."))
+        else:
+            html(f'<p class="nota" style="margin:0 0 1rem"><b>{es.miles(len(p4))} pagos por revisar.</b> Se '
+                 'hicieron en persona cuando el comercio debía estar cerrado. Son sospechosos, no fraude '
+                 'seguro: los datos son válidos, así que cuentan en las respuestas y no van a cuarentena.</p>')
+            st.dataframe(p4, hide_index=True, use_container_width=True)
+        with st.expander("Consulta de la alerta"):
+            st.code(sql("p4_fuera_de_horario"), language="sql")
+
         html(es.seccion("Pagos en cuarentena, por regla"))
         if cuar:
             df = pd.DataFrame({"Regla": list(cuar), "Pagos": [int(v) for v in cuar.values()]})

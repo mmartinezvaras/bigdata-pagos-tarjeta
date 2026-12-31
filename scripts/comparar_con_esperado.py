@@ -14,11 +14,13 @@ filas no importa.
 import argparse
 import csv
 import json
+import os
 import sys
 from decimal import Decimal, InvalidOperation
 
 PREGUNTAS = [("p1_gasto_dia_categoria", 5), ("p2_franja_horaria", 4),
              ("p3_tarjetas_sospechosas", 5)]
+EXTRA = ("p4_fuera_de_horario", 7)      # solo se compara si se ha lanzado (el panel la lanza)
 
 
 def normalizar(celda: str):
@@ -50,7 +52,10 @@ def main() -> int:
     a = p.parse_args()
     todo_ok = True
 
-    for nombre, n_col in PREGUNTAS:
+    preguntas = list(PREGUNTAS)
+    if os.path.exists(f"{a.esperado}/{EXTRA[0]}.csv") and os.path.exists(f"{a.obtenido}/{EXTRA[0]}.tsv"):
+        preguntas.append(EXTRA)
+    for nombre, n_col in preguntas:
         esperado = leer_esperado(f"{a.esperado}/{nombre}.csv")
         obtenido = sorted((tuple(normalizar(c) for c in fila)
                            for fila in leer_hive(f"{a.obtenido}/{nombre}.tsv", n_col)), key=str)

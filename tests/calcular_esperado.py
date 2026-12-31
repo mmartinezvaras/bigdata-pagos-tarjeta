@@ -33,6 +33,9 @@ CANALES = {"FISICO", "ONLINE"}
 ESTADOS = {"APROBADO", "DENEGADO"}
 CATEGORIAS = {"ALIMENTACION", "RESTAURACION", "TRANSPORTE", "OCIO",
               "ELECTRONICA", "MODA", "VIAJES", "SALUD"}
+# Horas de Madrid en que se puede pagar en persona. Las categorías que no están, a cualquier hora.
+ABIERTO = {"ALIMENTACION": (9, 22), "SALUD": (9, 22), "ELECTRONICA": (10, 22), "MODA": (10, 22),
+           "VIAJES": (8, 23), "RESTAURACION": (7, 26), "OCIO": (10, 26)}     # 26 = las 2:00 del día siguiente
 PAIS = re.compile(r"^[A-Z]{2}$")
 DOS = Decimal("0.01")
 
@@ -115,6 +118,16 @@ def calcular(ruta_eventos: str, comercios: set, ahora: datetime | None = None) -
                  "n_pagos": n}
                 for (c, f), (ps, n) in sorted(p3.items()) if len(ps) >= 2]
 
+    # Alerta extra (p4): pagos en persona con el comercio cerrado
+    p4_filas = []
+    for e in validos:
+        abre, cierra = ABIERTO.get(e["merchant_category"], (0, 24))
+        if e["channel"] == "FISICO" and not any(abre <= h < cierra for h in (e["_hora"], e["_hora"] + 24)):
+            p4_filas.append({"tx_id": e["tx_id"], "card_id": e["card_id"], "fecha": e["_fecha"],
+                             "hora": e["_hora"], "merchant_id": e["merchant_id"],
+                             "categoria": e["merchant_category"], "importe": str(e["_importe"].quantize(DOS))})
+    p4_filas.sort(key=lambda f: (f["fecha"], f["hora"], f["tx_id"]))
+
     # Para la prueba de duplicados: gasto aprobado contando los duplicados (lo que saldría
     # si NO se deduplicara) frente al real.
     validos_tx = {e["tx_id"] for e in validos}
@@ -136,7 +149,7 @@ def calcular(ruta_eventos: str, comercios: set, ahora: datetime | None = None) -
         "importe_aprobado_sin_deduplicar_eur": str(inflado.quantize(DOS)),
         "importe_aprobado_deduplicado_eur": str(real.quantize(DOS)),
     }
-    return {"resumen": resumen, "p1": p1_filas, "p2": p2_filas, "p3": p3_filas,
+    return {"resumen": resumen, "p1": p1_filas, "p2": p2_filas, "p3": p3_filas, "p4": p4_filas,
             "cuarentena": cuarentena}
 
 
@@ -171,6 +184,8 @@ def main() -> None:
                      ["hora", "n_pagos", "n_online", "pct_online"])
         escribir_csv(f"{a.out}/p3_tarjetas_sospechosas.csv", r["p3"],
                      ["card_id", "fecha", "n_paises", "paises", "n_pagos"])
+        escribir_csv(f"{a.out}/p4_fuera_de_horario.csv", r["p4"],
+                     ["tx_id", "card_id", "fecha", "hora", "merchant_id", "categoria", "importe"])
         escribir_csv(f"{a.out}/cuarentena.csv", r["cuarentena"], ["tx_id", "regla"])
         with open(f"{a.out}/resumen.json", "w", encoding="utf-8") as f:
             json.dump(r["resumen"], f, ensure_ascii=False, indent=2)

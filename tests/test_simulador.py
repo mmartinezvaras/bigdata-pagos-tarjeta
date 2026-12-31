@@ -6,7 +6,8 @@
 2. Recuentos: mensajes = pagos distintos + duplicados.
 3. El oráculo (calcular_esperado.py) encuentra EXACTAMENTE lo que el simulador inyectó:
    las mismas anomalías por regla, los mismos duplicados y las mismas tarjetas sospechosas.
-4. Horario realista: ningún pago físico con el comercio cerrado, y el oráculo sigue cuadrando.
+4. Horario realista: los únicos pagos físicos con el comercio cerrado son los metidos a propósito,
+   y la alerta p4 del oráculo encuentra exactamente esos.
 """
 import json
 import os
@@ -74,15 +75,18 @@ def main() -> int:
                     f"{inflado:.2f} > {real:.2f}")
 
     # Horario realista
-    d, man_r = generar(seed=1, horario="realista", **PARAMS)
+    d, man_r = generar(seed=1, horario="realista", n_closed=15, **PARAMS)
     ok &= comprobar("realista: misma semilla genera lo mismo",
-                    d == generar(seed=1, horario="realista", **PARAMS)[0])
-    cerrados = 0
+                    d == generar(seed=1, horario="realista", n_closed=15, **PARAMS)[0])
+    cerrados = set()
     for linea in d:
         ev = json.loads(linea)
         hora = datetime.fromisoformat(ev["event_ts"].replace("Z", "+00:00")).astimezone(MADRID).hour
-        cerrados += ev["channel"] == "FISICO" and not abierto(ev["merchant_category"], hora)
-    ok &= comprobar("realista: ningún pago físico con el comercio cerrado", cerrados == 0)
+        if ev["channel"] == "FISICO" and ev["merchant_category"] and not abierto(ev["merchant_category"], hora):
+            cerrados.add(ev["tx_id"])
+    futuros = {x["tx_id"] for x in man_r["anomalias"] if x["tipo"] == "FECHA_FUTURA"}   # su hora no vale
+    ok &= comprobar("realista: solo fuera de horario los metidos a propósito",
+                    cerrados - futuros == set(man_r["fuera_de_horario_tx_id"]), f"{len(cerrados - futuros)} pagos")
     with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as f:
         f.write("\n".join(d) + "\n")
         ruta = f.name
@@ -94,6 +98,8 @@ def main() -> int:
                     rr["resumen"]["cuarentena_por_regla"] == man_r["anomalias_por_regla"]
                     and {(x["card_id"], x["fecha"]) for x in rr["p3"]}
                     == {(s["card_id"], s["fecha_local"]) for s in man_r["tarjetas_sospechosas"]})
+    ok &= comprobar("realista: la alerta p4 encuentra exactamente esos pagos",
+                    {x["tx_id"] for x in rr["p4"]} == set(man_r["fuera_de_horario_tx_id"]))
 
     print("\nTODO CORRECTO" if ok else "\nHAY FALLOS")
     return 0 if ok else 1
