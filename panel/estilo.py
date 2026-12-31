@@ -72,6 +72,8 @@ font-weight:500;transition:transform 140ms var(--ease-out),background-color 150m
 .cabecera .titulo{font-family:var(--ancha);font-stretch:120%;font-weight:750;font-size:clamp(2.5rem,6.2vw,5.75rem);letter-spacing:-0.045em;line-height:.95;color:var(--tinta);}
 .cabecera .lema{font-size:19px;line-height:1.4;color:var(--suave);max-width:36em;margin-top:1rem;text-wrap:pretty;}
 .seccion{font-family:var(--ancha);font-stretch:118%;font-weight:700;font-size:clamp(1.5rem,2.4vw,2.125rem);letter-spacing:-0.03em;line-height:1.08;color:var(--tinta);margin:3.5rem 0 1rem;text-wrap:balance;}
+.guia{font-size:18px;line-height:1.45;color:var(--suave);min-height:3.4rem;max-width:44em;margin:.75rem 0 0;}
+.guia b{color:var(--tinta);font-weight:600;}
 .nota{font-size:15px;line-height:1.5;color:var(--suave);margin:.75rem 0 0;max-width:62em;}
 .nota b{color:var(--tinta);font-variant-numeric:tabular-nums;}
 .cifras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.5fr);gap:0 2rem;margin-top:1.25rem;}
@@ -136,6 +138,10 @@ def cabecera() -> str:
             'respuestas de Hive.</div></div>')
 
 
+def guia(estado: str, accion: str) -> str:
+    return f'<div class="guia"><b>{e(estado)}</b> {e(accion)}</div>'
+
+
 def seccion(texto: str) -> str:
     return f'<div class="seccion">{e(texto)}</div>'
 
@@ -175,8 +181,10 @@ def dato_particion(p: dict) -> str:
     return dato(f"Partición {p['p']}", miles(fin), f"{miles(conf or 0)} archivados<br>{estado}")
 
 
-def dato_lag(lag, archivador: str) -> str:
-    if lag is None:
+def dato_lag(lag, archivador: str, total: int) -> str:
+    if total == 0:
+        estado = pastilla("sin mensajes", "off")
+    elif lag is None:
         estado = pastilla("esperando el primer commit", "off")
     elif lag == 0:
         estado = pastilla("todo archivado", "ok")

@@ -156,7 +156,32 @@ directo, respuestas, como = st.tabs(["En directo", "Respuestas de Hive", "Cómo 
 # ------------------------------------------------------------------------------------------
 # Pestaña 1: en directo
 # ------------------------------------------------------------------------------------------
+def siguiente_paso(total: int, lag, archivador: str) -> tuple[str, str]:
+    """Qué está pasando y qué botón toca pulsar ahora."""
+    vivo = archivador == "vivo"
+    if total == 0:
+        return (("El archivador está en marcha, pero no hay mensajes." if vivo else
+                 "Todavía no hay mensajes."), "Pulsa «Publicar la muestra (27)».")
+    if lag == 0:
+        return ("Todo archivado.", "Pulsa «Limpiar y responder» para ver los resultados, o «Matar en seco» "
+                                   "y publica otra vez para ver cómo se acumulan.")
+    if vivo:
+        return ("El archivador está guardando los pendientes.", "Tarda unos segundos por lote.")
+    pendientes = f"{es.miles(total if lag is None else lag)} mensajes esperando"
+    return (f"Hay {pendientes} y nadie los archiva.", "Pulsa «Arrancar».")
+
+
 with directo:
+    @st.fragment(run_every=2)
+    def guia():
+        foto, _ = g.ultima_foto()
+        if foto and foto.get("particiones"):
+            html(es.guia(*siguiente_paso(sum(p["fin"] for p in foto["particiones"]),
+                                         foto.get("lag_total"), foto.get("archivador", "—"))))
+        else:
+            html(es.guia("Leyendo el sistema…", ""))
+
+    guia()
     # Fuera del fragmento: el lienzo no se recarga cada 2 s, solo lee los offsets nuevos.
     components.html((Path(__file__).parent / "puntos.html").read_text(encoding="utf-8"), height=380)
 
@@ -176,7 +201,7 @@ with directo:
             html(es.vacio("El topic no existe o Kafka no responde. Prueba ./pagos ready en la terminal."))
         else:
             html(es.cifras([es.dato_particion(p) for p in particiones]
-                           + [es.dato_lag(foto.get("lag_total"), archivador)]))
+                           + [es.dato_lag(foto.get("lag_total"), archivador, total)]))
             html('<p class="nota">Un mensaje cruza la línea cuando el archivador confirma su offset, y eso '
                  'solo ocurre después de escribirlo en HDFS.</p>')
 
