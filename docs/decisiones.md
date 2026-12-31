@@ -302,7 +302,7 @@ Problemas reales que aparecieron al ejecutar la Fase 5 y cómo se resolvieron:
 ## D26 · Un panel visual que es una ventana, no un atajo
 
 - **Qué:** `./pagos panel` levanta una web (Streamlit, `localhost:8501`) con tres pestañas:
-  *En directo* (mensajes y LAG por partición, gráfica del LAG, ficheros en HDFS, estado del
+  *En directo* (campo de puntos, mensajes y LAG por partición, gráfica del LAG, ficheros en HDFS, estado del
   archivador), *Respuestas de Hive* (P1-P3 en gráficos, cuarentena y si coinciden con lo
   esperado) y *Cómo funciona*. Botones para publicar, matar/arrancar el archivador, lanzar
   Hive y vaciar el sistema.
@@ -317,11 +317,12 @@ Problemas reales que aparecieron al ejecutar la Fase 5 y cómo se resolvieron:
   aceptable en local; por eso el panel tiene su propio perfil y no arranca con `./pagos up`.
 - **Qué compara:** lo publicado **desde el panel** después de vaciar. Si se publica por otro
   lado, el panel lo avisa en lugar de dar un OK falso.
-- **Aspecto** (`panel/estilo.py`), con los criterios de la skill `emil-design-eng` de Emil
-  Kowalski: lo que se refresca cada 2 s no se anima (sin parpadeos); cifras con
-  `tabular-nums` y tarjetas de tamaño fijo, para que nada se mueva al llegar datos; botones con
-  `scale(0.97)` al pulsar (ease-out, < 160 ms) y objetivos de 44 px; el color nunca va solo,
-  cada estado lleva su palabra. Misma tipografía y paleta que la presentación.
+- **Aspecto** (`panel/estilo.py`): la identidad de mi portfolio (negro, blanco y grises, titulares
+  en Archivo, líneas en lugar de cajas). Los estados se dicen con palabras y con la forma, no con
+  un color. Lo que se refresca cada 2 s no parpadea y las cifras tienen ancho fijo.
+- **Campo de puntos** (`panel/puntos.html`): cada punto es un mensaje real (o N, y lo escribe
+  debajo). Usa los mismos offsets que la tabla: hueco = pendiente, relleno = confirmado. Solo se
+  mueve cuando cambian los offsets.
 - **Cómo lo cuento:** *"El panel enseña el sistema; no lo sustituye. Las cifras que ves son
   las que responde Hive."*
 

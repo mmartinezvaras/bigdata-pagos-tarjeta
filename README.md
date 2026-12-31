@@ -151,15 +151,18 @@ Detalle y lectura de las cifras: [docs/pruebas.md](docs/pruebas.md).
 ./pagos panel                 # → http://localhost:8501   ·   ./pagos panel stop para pararlo
 ```
 
-Una web que enseña el sistema en directo: mensajes y **LAG por partición** (con su gráfica),
-ficheros que van llegando a HDFS y estado del archivador. Tiene botones para publicar la
+Una web que enseña el sistema en directo. En el campo de puntos, **cada punto es un mensaje** (o
+varios, si hay muchos): a la izquierda del archivador, los pendientes; a la derecha, los ya
+archivados. También muestra los mensajes y el **LAG por partición** (con su gráfica), los
+ficheros que van llegando a HDFS y el estado del archivador. Tiene botones para publicar la
 muestra o más pagos, **matar y arrancar el archivador**, lanzar Hive y vaciar el sistema. La
 pestaña *Respuestas de Hive* dibuja P1, P2, P3 y la cuarentena, y dice si coinciden con lo
 esperado. No calcula nada por su cuenta: usa el productor, los `.sql` de Hive y el comparador
 de siempre (decisión D26). Necesita unos 700 MB más de memoria.
 
-Prueba de caída en el panel: 🧹 vaciar → ▶️ arrancar → 📤 publicar la muestra → 💀 matar →
-📤 publicar otra vez (el LAG sube a 27) → ▶️ arrancar (vuelve a 0) → 🧮 responder → ✅.
+Prueba de caída en el panel: **Vaciar el sistema** → **Arrancar** → **Publicar la muestra** →
+**Matar en seco** → **Publicar la muestra** otra vez (el LAG sube a 27) → **Arrancar** (vuelve
+a 0) → **Limpiar y responder** → «Hive da exactamente lo esperado».
 
 ### 3.5 Parar
 
@@ -220,7 +223,8 @@ compose.yaml     todos los servicios
 docker/          imágenes y configuración de Hadoop, Hive y Python
 simulator/       simulador y catálogo de comercios
 producer/        productor Kafka
-panel/           panel visual (Streamlit): app.py dibuja, sistema.py observa y actúa
+panel/           panel visual (Streamlit): app.py dibuja, sistema.py observa y actúa,
+                 estilo.py y puntos.html dan el aspecto, static/ guarda la letra Archivo
 consumer/        archivador Kafka → HDFS
 hive/            DDL, limpieza, reset y consultas (hive/consultas/)
 tests/           oráculo, tests del simulador y muestra de referencia (tests/muestra/)
@@ -249,6 +253,7 @@ docs/            contrato, decisiones, pruebas, limitaciones, defensa y diagrama
 - **Patrón de tablas externas, particiones y Parquet** en Hive: práctica de la clase 09.
 - Imágenes públicas `apache/kafka:3.9.1`, `apache/hive:4.1.0`, `eclipse-temurin:11-jre-jammy`
   y `python:3.12-slim`. Librerías Python `confluent-kafka` y `hdfs`.
+- Letra **Archivo** del panel (`panel/static/`), con licencia SIL Open Font License.
 
 ## 8. Versión entregada
 

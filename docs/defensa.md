@@ -44,14 +44,15 @@
 **Opción visual: el panel** (`./pagos panel`, en `http://localhost:8501`, con el sistema
 vaciado antes). Mismo recorrido que `./pagos demo`, con botones:
 
-1. ▶️ arrancar el archivador → 📤 publicar la muestra. *"Mirad las 3 particiones: 10, 13 y 4
+1. **Arrancar** el archivador → **Publicar la muestra**. *"Mirad las 3 particiones: 10, 13 y 4
    mensajes, y el archivador las confirma; LAG 0."* Enseñar los ficheros de HDFS con su rango
    de offsets en el nombre.
-2. 💀 matar → 📤 publicar otra vez. *"El LAG sube a 27: Kafka guarda los mensajes aunque
-   nadie los lea."* Señalar la gráfica.
-3. ▶️ arrancar. *"Sigue desde su último commit: LAG 0 otra vez."*
-4. 🧮 limpiar en Hive y responder (≈ 1 min: mientras, explicar la vista y la cuarentena).
-   Pestaña *Respuestas*: 54 filas → 24 pagos → 19 válidos, los gráficos de P1-P3 y el ✅.
+2. **Matar en seco** → **Publicar la muestra** otra vez. *"El LAG sube a 27: Kafka guarda los mensajes aunque
+   nadie los lea."* Señalar los puntos
+   huecos que se acumulan a la izquierda del archivador.
+3. **Arrancar**. *"Sigue desde su último commit: LAG 0 otra vez."*
+4. **Limpiar y responder** (≈ 1 min: mientras, explicar la vista y la cuarentena).
+   Pestaña *Respuestas*: 54 filas → 24 pagos → 19 válidos, los gráficos de P1-P3 y el titular «Hive da exactamente lo esperado».
 
 **Plan B: la terminal**, con `./pagos demo`. Si el panel falla, se cambia sin perder tiempo.
 
