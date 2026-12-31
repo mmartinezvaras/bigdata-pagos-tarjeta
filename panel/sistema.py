@@ -142,8 +142,9 @@ class Gestor:
             foto["particiones"] = particiones
             lags = [x["lag"] for x in particiones]
             total = sum(x["fin"] for x in particiones)
-            if particiones and all(l is not None for l in lags):
-                foto["lag_total"] = sum(lags)
+            if any(l is not None for l in lags):
+                # Una partición sin commit tiene pendiente todo: el archivador empieza desde el principio.
+                foto["lag_total"] = sum(x["fin"] if x["lag"] is None else x["lag"] for x in particiones)
             elif total == 0:
                 foto["lag_total"] = 0                   # nada en Kafka: nada pendiente
             else:
