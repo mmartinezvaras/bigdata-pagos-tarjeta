@@ -326,6 +326,17 @@ Problemas reales que aparecieron al ejecutar la Fase 5 y cómo se resolvieron:
 - **Cómo lo cuento:** *"El panel enseña el sistema; no lo sustituye. Las cifras que ves son
   las que responde Hive."*
 
+## D27 · Horario realista como opción, no por defecto
+
+- **Qué:** `--horario realista` hace que un pago físico solo ocurra con el comercio abierto. Una
+  gasolinera o un bar pueden cobrar a la 1:00; una tienda de ropa, no.
+- **Por qué una opción:** cambiar el generador por defecto cambiaría todos los datos con la misma
+  semilla, y dejarían de valer la muestra calculada a mano y las evidencias guardadas.
+- **No es una regla de validez:** un pago a una hora rara es sospechoso, no incorrecto. Si fuera a
+  cuarentena, se perderían pagos reales.
+- **Cómo lo cuento:** *"La hora depende del comercio y del canal, como en la realidad, y sigue
+  siendo reproducible."*
+
 ---
 
 Las garantías y limitaciones del sistema están en [limitaciones.md](limitaciones.md).

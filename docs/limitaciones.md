@@ -58,6 +58,9 @@ llegó.
 15. **R4 (fecha futura)** se compara con el momento de archivo. Un terminal con el reloj
     adelantado unos minutos no se detectaría.
 
+16. **Horario simplificado.** Por defecto, la hora no depende del comercio. Con `--horario realista`
+    sí, pero por categoría y en hora de Madrid, también para los pagos en el extranjero.
+
 ## Mejoras posibles
 
 - Detección de fraude **en tiempo real**: un segundo consumidor que avise en segundos cuando

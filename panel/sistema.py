@@ -263,7 +263,7 @@ class Gestor:
         relativo = f"data/panel/lote_s{semilla}_n{n}_{int(time.time())}.jsonl"
         self._paso(f"generando {n} pagos con semilla {semilla}…")
         r = python("simulator/simulador.py", "--seed", str(semilla), "--n-events", str(n),
-                   "--out", relativo)
+                   "--horario", "realista", "--out", relativo)
         if r.returncode != 0:
             raise RuntimeError(r.stderr.strip()[-400:])
         return self.publicar(relativo, ritmo)

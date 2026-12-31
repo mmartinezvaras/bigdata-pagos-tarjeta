@@ -190,7 +190,9 @@ No uses `docker compose down -v`: borra los volúmenes (HDFS, Kafka y el catálo
 | `./pagos kafka <script> ...` · `hdfs ...` | herramientas de Kafka y HDFS directamente |
 
 Simulador: `./pagos py simulator/simulador.py --help` (`--seed`, `--n-events`, `--n-cards`,
-`--start`, `--days`, `--anomaly-rate`, `--dup-rate`, `--n-suspicious`, `--out`, `--manifest`).
+`--start`, `--days`, `--anomaly-rate`, `--dup-rate`, `--n-suspicious`, `--horario`, `--out`,
+`--manifest`). Con `--horario realista`, los pagos físicos solo ocurren con el comercio abierto; es lo
+que usa el panel en «Generar más pagos».
 
 Interfaces web: NameNode en http://localhost:9870 · HiveServer2 en http://localhost:10002.
 Hive también se puede consultar desde DBeaver (Apache Hive, controlador Hive 4+,
@@ -237,7 +239,7 @@ docs/            contrato, decisiones, pruebas, limitaciones, defensa y diagrama
 
 - [Contrato de datos](docs/contrato_datos.md): campos, tipos, unidades, reglas y anomalías.
 - [Muestra de referencia](tests/muestra/README.md): los 27 mensajes y sus resultados esperados, comprobables a mano.
-- [Decisiones](docs/decisiones.md): qué se decidió, por qué y qué se descartó (D1-D26).
+- [Decisiones](docs/decisiones.md): qué se decidió, por qué y qué se descartó (D1-D27).
 - [Pruebas](docs/pruebas.md): qué demuestra cada prueba, resultados y lectura de las cifras.
 - [Garantías y limitaciones](docs/limitaciones.md): cuándo se guarda y se confirma cada dato, y qué no cubre el sistema.
 - [Guía de defensa](docs/defensa.md): guion, demo, preguntas y cambios en directo.

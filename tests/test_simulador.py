@@ -6,19 +6,20 @@
 2. Recuentos: mensajes = pagos distintos + duplicados.
 3. El oráculo (calcular_esperado.py) encuentra EXACTAMENTE lo que el simulador inyectó:
    las mismas anomalías por regla, los mismos duplicados y las mismas tarjetas sospechosas.
+4. Horario realista: ningún pago físico con el comercio cerrado, y el oráculo sigue cuadrando.
 """
 import json
 import os
 import sys
 import tempfile
-from datetime import date
+from datetime import date, datetime
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(RAIZ, "simulator"), os.path.join(RAIZ, "tests")]
 
 from calcular_esperado import calcular  # noqa: E402
 from catalogo import IDS_COMERCIO  # noqa: E402
-from simulador import generar  # noqa: E402
+from simulador import MADRID, abierto, generar  # noqa: E402
 
 PARAMS = dict(n_events=5000, n_cards=200, start=date(2026, 10, 26), days=7,
               anomaly_rate=0.03, dup_rate=0.02, n_suspicious=6)
@@ -71,6 +72,28 @@ def main() -> int:
     real = float(res["importe_aprobado_deduplicado_eur"])
     ok &= comprobar("los duplicados inflarían el gasto si no se deduplicara", inflado > real,
                     f"{inflado:.2f} > {real:.2f}")
+
+    # Horario realista
+    d, man_r = generar(seed=1, horario="realista", **PARAMS)
+    ok &= comprobar("realista: misma semilla genera lo mismo",
+                    d == generar(seed=1, horario="realista", **PARAMS)[0])
+    cerrados = 0
+    for linea in d:
+        ev = json.loads(linea)
+        hora = datetime.fromisoformat(ev["event_ts"].replace("Z", "+00:00")).astimezone(MADRID).hour
+        cerrados += ev["channel"] == "FISICO" and not abierto(ev["merchant_category"], hora)
+    ok &= comprobar("realista: ningún pago físico con el comercio cerrado", cerrados == 0)
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as f:
+        f.write("\n".join(d) + "\n")
+        ruta = f.name
+    try:
+        rr = calcular(ruta, IDS_COMERCIO)
+    finally:
+        os.unlink(ruta)
+    ok &= comprobar("realista: anomalías y tarjetas sospechosas = inyectadas",
+                    rr["resumen"]["cuarentena_por_regla"] == man_r["anomalias_por_regla"]
+                    and {(x["card_id"], x["fecha"]) for x in rr["p3"]}
+                    == {(s["card_id"], s["fecha_local"]) for s in man_r["tarjetas_sospechosas"]})
 
     print("\nTODO CORRECTO" if ok else "\nHAY FALLOS")
     return 0 if ok else 1

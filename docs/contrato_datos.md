@@ -93,3 +93,19 @@ El simulador recibe `--seed` y `--n-events` (nº de pagos **distintos**; los dup
 aparte, así que se envían `n_events + duplicados` mensajes). Con la misma semilla y los
 mismos parámetros genera **exactamente los mismos eventos**, así que los resultados esperados
 se pueden calcular de antemano. Por defecto simula del 26/10/2026 al 01/11/2026.
+
+**Horario.** Por defecto (`--horario simple`) la hora no depende del comercio: hay pocos pagos de
+madrugada, pero alguno puede ser físico en una tienda que estaría cerrada. Con `--horario realista`
+los pagos físicos solo ocurren con el comercio abierto (hora de Madrid), y online se puede pagar a
+cualquier hora:
+
+| Categoría | Se puede pagar en persona |
+|---|---|
+| `TRANSPORTE` | a cualquier hora (gasolineras, taxis, parkings) |
+| `RESTAURACION` | de 7:00 a 2:00 |
+| `OCIO` | de 10:00 a 2:00 |
+| `VIAJES` | de 8:00 a 23:00 |
+| `ALIMENTACION`, `SALUD` | de 9:00 a 22:00 |
+| `ELECTRONICA`, `MODA` | de 10:00 a 22:00 |
+
+La muestra de referencia y las pruebas guardadas en `evidencias/` usan el horario simple.

@@ -58,6 +58,19 @@ PERFIL_CATEGORIA = {
 PESO_HORA = [1, 1, 0.5, 0.5, 0.5, 1, 2, 4, 6, 7, 8, 9, 10, 10, 9, 7, 7, 8, 9, 9, 8, 6, 4, 2]
 _PESO_HORA_ACUM = list(itertools.accumulate(PESO_HORA))
 
+# Horas (de Madrid) en que se puede pagar EN PERSONA en cada categoría. Solo se usa con
+# --horario realista. Online se puede pagar a cualquier hora.
+HORAS_ABIERTO = {
+    "ALIMENTACION": range(9, 22),
+    "RESTAURACION": [*range(7, 24), 0, 1],       # bares y restaurantes: hasta las 2:00
+    "TRANSPORTE":   range(24),                   # gasolineras, taxis y parkings
+    "OCIO":         [*range(10, 24), 0, 1],
+    "ELECTRONICA":  range(10, 22),
+    "MODA":         range(10, 22),
+    "VIAJES":       range(8, 23),
+    "SALUD":        range(9, 22),
+}
+
 # País de residencia de los titulares (donde pagan normalmente) y países "de viaje".
 PAISES_RESIDENCIA = (["ES", "FR", "PT", "IT"], [90, 4, 3, 3])
 PAISES_EXTRANJERO = ["FR", "PT", "IT", "DE", "GB", "US", "MA"]
@@ -111,6 +124,22 @@ def momento(rng: random.Random, dia_local: date) -> datetime:
     return local.astimezone(timezone.utc)
 
 
+def abierto(categoria: str, hora: int) -> bool:
+    return hora in HORAS_ABIERTO[categoria]
+
+
+def elegir_canal(rng: random.Random, categoria: str) -> str:
+    return "ONLINE" if rng.random() < PERFIL_CATEGORIA[categoria][3] else "FISICO"
+
+
+def momento_realista(rng: random.Random, dia_local: date, categoria: str, canal: str) -> datetime:
+    """Como momento(), pero un pago físico solo cae en horas en que el comercio está abierto."""
+    while True:
+        ts = momento(rng, dia_local)
+        if canal == "ONLINE" or abierto(categoria, ts.astimezone(MADRID).hour):
+            return ts
+
+
 def importe(rng: random.Random, categoria: str) -> float:
     minimo, tipico, maximo, _ = PERFIL_CATEGORIA[categoria]
     valor = rng.lognormvariate(math.log(tipico), 0.7)   # muchos pagos pequeños, pocos grandes
@@ -148,14 +177,17 @@ def a_json(evento: dict) -> str:
 # Generación
 # ----------------------------------------------------------------------------------------
 def generar(seed: int, n_events: int, n_cards: int, start: date, days: int,
-            anomaly_rate: float, dup_rate: float, n_suspicious: int):
+            anomaly_rate: float, dup_rate: float, n_suspicious: int, horario: str = "simple"):
     """Devuelve (lista de líneas JSON en orden de envío, manifiesto)."""
     if n_suspicious * 2 > n_events:
         raise ValueError("Hacen falta al menos 2 eventos por tarjeta sospechosa")
     if n_suspicious > n_cards:
         raise ValueError("No puede haber más tarjetas sospechosas que tarjetas")
 
-    rng = random.Random(seed)
+    realista = horario == "realista"
+    # En el modo realista la semilla incluye el tamaño: así dos generaciones distintas con el
+    # mismo --seed no comparten ningún tx_id y se pueden publicar seguidas.
+    rng = random.Random(f"realista|{seed}|{n_events}|{n_cards}" if realista else seed)
     tarjetas = generar_tarjetas(rng, n_cards)
     dias = [start + timedelta(days=d) for d in range(days)]
     usados: set = set()
@@ -168,12 +200,25 @@ def generar(seed: int, n_events: int, n_cards: int, start: date, days: int,
     for t in rng.sample(tarjetas, n_suspicious):
         dia = rng.choice(dias)
         extranjero = rng.choice([p for p in PAISES_EXTRANJERO if p != t["pais"]])
-        ts1 = momento(rng, dia)
+        canal1 = None
+        if realista:
+            comercio1 = rng.choice(COMERCIOS)
+            canal1 = elegir_canal(rng, comercio1[2])
+            ts1 = momento_realista(rng, dia, comercio1[2], canal1)
+        else:
+            ts1 = momento(rng, dia)
         ts2 = ts1 + timedelta(minutes=rng.randint(30, 180))
         if ts2.astimezone(MADRID).date() != dia:       # si se pasa de medianoche, va antes
             ts2 = ts1 - timedelta(minutes=rng.randint(30, 180))
-        for ts, pais, canal in ((ts1, t["pais"], None), (ts2, extranjero, "FISICO")):
-            e = pago(rng, usados, t, rng.choice(COMERCIOS), ts, pais, canal)
+        for ts, pais, canal in ((ts1, t["pais"], canal1), (ts2, extranjero, "FISICO")):
+            if not realista:
+                comercio = rng.choice(COMERCIOS)
+            elif ts is ts1:
+                comercio = comercio1
+            else:                                      # el del extranjero, uno que esté abierto
+                hora = ts.astimezone(MADRID).hour
+                comercio = rng.choice([c for c in COMERCIOS if abierto(c[2], hora)])
+            e = pago(rng, usados, t, comercio, ts, pais, canal)
             e["_protegido"] = True
             eventos.append(e)
         sospechosas.append({"card_id": t["card_id"], "fecha_local": dia.isoformat(),
@@ -183,6 +228,12 @@ def generar(seed: int, n_events: int, n_cards: int, start: date, days: int,
     acum = list(itertools.accumulate(t["actividad"] for t in tarjetas))
     while len(eventos) < n_events:
         t = rng.choices(tarjetas, cum_weights=acum)[0]
+        if realista:                                   # el canal se elige antes que la hora
+            comercio, dia = rng.choice(COMERCIOS), rng.choice(dias)
+            canal = elegir_canal(rng, comercio[2])
+            eventos.append(pago(rng, usados, t, comercio,
+                                momento_realista(rng, dia, comercio[2], canal), t["pais"], canal))
+            continue
         eventos.append(pago(rng, usados, t, rng.choice(COMERCIOS),
                             momento(rng, rng.choice(dias)), t["pais"]))
 
@@ -238,6 +289,8 @@ def generar(seed: int, n_events: int, n_cards: int, start: date, days: int,
         "duplicados_tx_id": duplicados,
         "tarjetas_sospechosas": sorted(sospechosas, key=lambda s: s["card_id"]),
     }
+    if realista:                       # en el modo simple el manifiesto queda como siempre
+        manifiesto["parametros"]["horario"] = horario
     return lineas, manifiesto
 
 
@@ -258,6 +311,8 @@ def main(argv=None) -> None:
     p.add_argument("--dup-rate", type=float, default=0.02, help="fracción de pagos que se duplican")
     p.add_argument("--n-suspicious", type=int, default=None,
                    help="nº de tarjetas sospechosas (por defecto, 1 de cada 50 tarjetas)")
+    p.add_argument("--horario", choices=["simple", "realista"], default="simple",
+                   help="realista = los pagos físicos solo ocurren con el comercio abierto")
     p.add_argument("--out", default="-", help="fichero de salida .jsonl ('-' = pantalla)")
     p.add_argument("--manifest", default=None, help="fichero JSON con lo inyectado (opcional)")
     a = p.parse_args(argv)
@@ -265,7 +320,7 @@ def main(argv=None) -> None:
     n_cards = a.n_cards or max(4, a.n_events // 25)
     n_susp = a.n_suspicious if a.n_suspicious is not None else max(1, n_cards // 50)
     lineas, manifiesto = generar(a.seed, a.n_events, n_cards, a.start, a.days,
-                                 a.anomaly_rate, a.dup_rate, n_susp)
+                                 a.anomaly_rate, a.dup_rate, n_susp, a.horario)
 
     salida = sys.stdout if a.out == "-" else open(a.out, "w", encoding="utf-8")
     try:
